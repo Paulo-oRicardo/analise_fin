@@ -147,12 +147,9 @@ export function detectarRecorrentes(trans, cfg, aj = {}) {
 export const totalFixos = (recorr) => round2(sum(recorr.filter((r) => r.fixo === 'S').map((r) => r.considerado)));
 
 // ---------- renda e comprometimento
-export function rendaReferencia(trans, settings, mesBase) {
-  if (typeof settings?.rendaRef === 'number' && settings.rendaRef > 0) return settings.rendaRef;
-  const sal = round2(sum(trans.filter((t) => t.cat === 'Salário' && t.mesRef === mesBase).map((t) => t.valor)));
-  if (sal > 0) return sal;
-  const rec = round2(sum(trans.filter((t) => t.tipo === 'Receita' && t.mesRef === mesBase).map((t) => t.valor)));
-  return rec;
+// A renda de referência é sempre informada pelo usuário (depósitos de salário podem incluir 13º, retroativos etc.)
+export function rendaReferencia(trans, settings) {
+  return typeof settings?.rendaRef === 'number' && settings.rendaRef > 0 ? settings.rendaRef : 0;
 }
 
 export function comprometimento(parcelas, fixos, renda, hoje, n = 12) {

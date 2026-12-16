@@ -22,8 +22,8 @@ export function render(S) {
     <div class="card"><h3>Seus dados pessoais (só neste aparelho)</h3>
       <label class="f">Seu nome completo (para reconhecer transferências entre suas contas)<input id="titular" value="${esc(st.titular)}" placeholder="Como aparece nos extratos"></label>
       <label class="f">Quem paga seu salário (separe por vírgula)<input id="emp" value="${esc((st.empregadores || []).join(', '))}" placeholder="Nome do pagador como aparece no extrato"></label>
-      <label class="f">Renda mensal de referência (R$)<input id="renda" inputmode="decimal" value="${st.rendaRef ? String(st.rendaRef).replace('.', ',') : ''}" placeholder="Automática: ${brl(S.d.renda || 0)}"></label>
-      <div class="note">Se deixar a renda vazia, usa o salário recebido no último mês completo. Defina um valor se esse mês teve depósitos fora do normal.</div>
+      <label class="f">Renda mensal de referência (R$)<input id="renda" inputmode="decimal" value="${st.rendaRef ? String(st.rendaRef).replace('.', ',') : ''}" placeholder="Ex.: salário mensal normal"></label>
+      <div class="note">Informe um valor típico, sem 13º nem retroativos. Sem ele, a previsão do mês usa só o que já entrou e o orçamento sugerido fica zerado.</div>
       <button class="block" id="salvarPessoal" style="margin-top:8px">Salvar e recategorizar</button></div>
 
     <div class="card"><h3>Regras de categorização</h3>

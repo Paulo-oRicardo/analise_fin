@@ -32,7 +32,8 @@ export function render(S) {
   const prox = d.comp[0];
 
   return top('Início', ymLabelLong(a.mes)) +
-    `<div class="card" data-go="metas" style="cursor:pointer">
+    `${d.renda > 0 ? '' : '<div class="card" data-go="ajustes" style="cursor:pointer;border-color:var(--warn)"><b>Defina sua renda mensal</b><div class="sub">Sem ela, a previsão e o orçamento usam só o que já entrou. Toque para informar em Ajustes.</div></div>'}
+    <div class="card" data-go="metas" style="cursor:pointer">
       ${anel(a.meta > 0 ? a.ecoPrev / a.meta : 0, brl0(a.ecoPrev), 'economia prevista', ok ? 'good' : 'bad')}
       <div class="row" style="justify-content:center;margin-top:6px;gap:8px">
         ${ok ? chip(`Meta de ${brl0(a.meta)} no caminho: +${brl0(a.gap)}`, 'good') : chip(`Faltam ${brl0(-a.gap)} para a meta de ${brl0(a.meta)}`, 'bad')}
@@ -54,7 +55,7 @@ export function render(S) {
       <div class="row"><span class="sub">Já gasto no mês</span><b class="num">${brl(a.despAgora)}</b></div>
       <div class="row"><span class="sub">Fixos que ainda vão cair</span><b class="num">${brl(a.fixosPend)}</b></div>
       <div class="row"><span class="sub">Variáveis até o fim (ritmo de ${brl(a.ritmo)}/dia)</span><b class="num">${brl(a.ritmo * a.diasRestantes)}</b></div>
-      <div class="note">Receita prevista = maior entre o que já entrou e sua renda de referência (${brl0(d.renda)}; ajuste em Ajustes).</div>
+      <div class="note">Receita prevista = maior entre o que já entrou e sua renda de referência (${d.renda > 0 ? brl0(d.renda) : 'não definida'}; informe em Ajustes).</div>
     </div>
     ${alertas.length ? `<h2>Atenção</h2><div class="card tight">${alertas.join('')}</div>` : ''}
     ${fixosVir.length ? `<h2>Fixos que ainda vão cair neste mês</h2><div class="card tight">${fixosVir.map((r) => `<div class="item" style="cursor:default"><div class="dot">${iniciais(r.nome)}</div><div class="main"><div class="t">${esc(r.nome)}</div><div class="s">${esc(r.cat)}</div></div><div class="v">${brl(r.considerado)}</div></div>`).join('')}</div>` : ''}
