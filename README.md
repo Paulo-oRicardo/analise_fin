@@ -11,6 +11,10 @@ no aparelho** (IndexedDB). Este repositório contém apenas o código, sem nenhu
 - **Categorização automática** por regras; ao corrigir uma categoria o app aprende a regra.
 - **Análises**: mensal, receitas por fonte, gastos por categoria, formas de pagamento (crédito × débito × Pix…), maiores gastos, parcelas (quanto falta e até quando), gastos fixos, comprometimento
   dos próximos 12 meses e insights.
+- **Clareza**: no Início, “de cada R$ 100 que entraram, para onde foi”, calendário do mês com o gasto variável de cada dia
+  e método 50/30/20 (necessidades × desejos × futuro) com seu percentual real.
+- **Rotina**: revisão mensal guiada de ~10 minutos, calendário de contas fixas com o dia de vencimento e assinaturas com
+  custo anual (“ainda uso?”). Guia “Como usar para poupar” dentro do app.
 - **Metas**: economia mensal (com “vale a partir de”), limites por categoria e objetivos com prazo.
 - **Investimentos**: carteira e rendimento, e meta de longo prazo (ex.: R$ 100 mil) com o prazo para alcançá-la em
   vários cenários de aporte, ou quanto guardar por mês para chegar numa data.

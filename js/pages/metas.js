@@ -3,6 +3,7 @@ import { top, options, lerNumero, chip, categorias } from '../ui.js';
 import { barras, barraProgresso } from '../charts.js';
 import { metaFor, setMeta, statusLimite, objetivoNecessario } from '../goals.js';
 import { CONFIG } from '../config-default.js';
+import { grupoDe } from '../analytics.js';
 
 export function render(S) {
   const hoje = S.d.hoje, mesAtual = ym(hoje);
@@ -35,6 +36,9 @@ export function render(S) {
       <div class="row sub" style="margin-top:6px"><span>${brl0(o.guardado || 0)} guardados (${pct(pc)})</span><span>até ${ymLabel(o.prazo)}</span></div>
       <div class="sub" style="margin-top:4px">${restante > 0 ? `Guardar <b class="num">${brl(porMes)}</b> por mês durante ${meses} ${meses === 1 ? 'mês' : 'meses'}.` : 'Objetivo atingido.'}</div></div>`).join('') || '<div class="card empty">Nenhum objetivo. Ex.: viagem, reserva de emergência, entrada de um imóvel.</div>'}
     ${objs.length ? `<div class="note">Seus objetivos pedem ${brl(somaObj)} por mês; sua meta de economia é ${brl(meta)}: ${somaObj <= meta ? chipTxt('cabe na meta', 'good') : chipTxt(`passa ${brl(somaObj - meta)} da meta`, 'bad')}.</div>` : ''}
+    <div class="row"><h2>Método 50/30/20</h2><button class="small sec" id="edAlvos">Editar</button></div>
+    <div class="card"><div class="row"><span class="sub">Necessidades</span><b>${S.d.alvos?.necessidades ?? 50}%</b></div><div class="row"><span class="sub">Desejos</span><b>${S.d.alvos?.desejos ?? 30}%</b></div><div class="row"><span class="sub">Futuro (o que sobra)</span><b>${S.d.alvos?.futuro ?? 20}%</b></div>
+      <div class="note">Alvos de referência para a aba 50/30/20. Com um imóvel financiado, é normal as necessidades passarem de 50%: ajuste os percentuais à sua realidade.</div></div>
     <div class="card" data-go="investir" style="cursor:pointer"><div class="row"><div><h3>Meta de longo prazo</h3><div class="sub">${esc(S.metaLP.nome)}: ${brl0(S.metaLP.alvo)}. Veja em quanto tempo você chega lá.</div></div><span class="chip">Investir ›</span></div></div>`;
 }
 const chipTxt = (t, c) => `<b class="${c === 'good' ? 'pos' : 'neg'}">${t}</b>`;
@@ -95,5 +99,28 @@ export function bind(view, S, act) {
     if (d) d.onclick = async () => { act.closeModal(); await act.saveKV('objetivos', S.objetivos.filter((x) => x.id !== o.id)); };
   };
   view.querySelector('#addObj').onclick = () => objetivo(null);
+  view.querySelector('#edAlvos').onclick = () => {
+    const al = S.d.alvos || CONFIG.alvos, mapa = S.d.mapa || CONFIG.baldes;
+    const cats = categorias(S).filter((c) => !['Salário', 'Outras receitas', 'Pix recebido de pessoas', 'Pagamento de fatura', 'Transferência entre contas', 'Investimentos'].includes(c));
+    const sh = act.modal(`<h3>Método 50/30/20</h3><div class="grid3">
+      <label class="f">Necess. %<input id="an1" type="number" inputmode="numeric" value="${al.necessidades}"></label>
+      <label class="f">Desejos %<input id="an2" type="number" inputmode="numeric" value="${al.desejos}"></label>
+      <label class="f">Futuro %<input id="an3" type="number" inputmode="numeric" value="${al.futuro}"></label></div>
+      <div class="note" id="soma"></div>
+      <h3 style="margin-top:14px">O que é necessidade?</h3><div class="note">Marque as categorias que você considera necessidade. As demais contam como desejo.</div>
+      ${cats.map((c) => `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:15px"><input type="checkbox" data-cat="${esc(c)}" ${grupoDe(c, mapa) === 'necessidades' ? 'checked' : ''}> ${esc(c)}</label>`).join('')}
+      <button class="block" id="alvSalvar" style="margin-top:12px">Salvar</button>`);
+    const soma = () => { const t = ['an1', 'an2', 'an3'].reduce((s, id) => s + (+sh.querySelector('#' + id).value || 0), 0); sh.querySelector('#soma').innerHTML = t === 100 ? 'Soma 100% ✓' : `<span class="neg">Soma ${t}%: precisa dar 100%.</span>`; return t; };
+    ['an1', 'an2', 'an3'].forEach((id) => (sh.querySelector('#' + id).oninput = soma)); soma();
+    sh.querySelector('#alvSalvar').onclick = async () => {
+      if (soma() !== 100) return act.toast('Os percentuais precisam somar 100%');
+      const ajuste = {};
+      sh.querySelectorAll('[data-cat]').forEach((c) => { ajuste[c.dataset.cat] = c.checked ? 'necessidades' : 'desejos'; });
+      act.closeModal();
+      await act.saveKV('baldesAj', ajuste);
+      await act.saveKV('alvos', { necessidades: +sh.querySelector('#an1').value, desejos: +sh.querySelector('#an2').value, futuro: +sh.querySelector('#an3').value });
+      act.toast('Alvos atualizados');
+    };
+  };
   view.querySelectorAll('[data-obj]').forEach((el) => (el.onclick = (e) => { if (!e.target.closest('[data-go]')) objetivo(S.objetivos.find((x) => x.id === el.dataset.obj)); }));
 }

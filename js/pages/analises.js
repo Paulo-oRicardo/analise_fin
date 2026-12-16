@@ -1,10 +1,10 @@
 import { brl, brl0, esc, pct, ymLabel, ymLabelLong } from '../format.js';
 import { top, options, chip, iniciais, lerNumero } from '../ui.js';
-import { barras, hbarras, barraProgresso, pilha } from '../charts.js';
-import { despesasPorCategoria, maioresGastos, fontesReceita, receitasPorDia, entreContas, resumoMes, porFormaPagamento, formasPorMes } from '../analytics.js';
+import { barras, hbarras, barraProgresso, pilha, barraAlvo } from '../charts.js';
+import { despesasPorCategoria, maioresGastos, fontesReceita, receitasPorDia, entreContas, resumoMes, porFormaPagamento, formasPorMes, baldes as calcBaldes } from '../analytics.js';
 import { fmtDM } from '../format.js';
 
-const ABAS = [['mensal', 'Mensal'], ['receitas', 'Receitas'], ['categorias', 'Gastos'], ['pagamento', 'Pagamento'], ['parcelas', 'Parcelas'], ['fixos', 'Fixos'], ['futuro', 'Futuro'], ['insights', 'Insights']];
+const ABAS = [['mensal', 'Mensal'], ['receitas', 'Receitas'], ['categorias', 'Gastos'], ['baldes', '50/30/20'], ['pagamento', 'Pagamento'], ['parcelas', 'Parcelas'], ['fixos', 'Fixos'], ['futuro', 'Futuro'], ['insights', 'Insights']];
 
 function mensal(S) {
   const p = S.d.persp.meses;
@@ -43,6 +43,36 @@ function receitas(S) {
 
     ${mov.length ? `<h2>Entre suas contas</h2><div class="card tight">${mov.map((x) => `<div class="item dim" style="cursor:default;opacity:.8"><div class="dot">⇄</div><div class="main"><div class="t">${esc(x.rota)}</div><div class="s">${fmtDM(x.date)} · registrado no extrato ${esc(x.conta)}</div></div><div class="v">${brl(Math.abs(x.valor))}</div></div>`).join('')}</div>
       <div class="note">Dinheiro que só mudou de uma conta sua para outra. Não entra como receita nem como gasto. A mesma transferência pode aparecer duas vezes: na saída de uma conta e na entrada da outra.</div>` : ''}`;
+}
+
+const COR_BALDE = { necessidades: 's1', desejos: 's2', futuro: 's6' };
+const EXPL = {
+  necessidades: 'Moradia, contas, mercado, transporte, saúde e educação: o que você paga para viver.',
+  desejos: 'Restaurantes, delivery, lazer, compras e viagens: o que você escolhe gastar.',
+  futuro: 'O que sobrou e pode virar reserva, investimento ou meta.',
+};
+
+function baldes(S) {
+  const [mes, meses] = mesAnalise(S);
+  const b = calcBaldes(S.trans, mes, S.d.mapa, S.d.alvos, S.d.resumo);
+  const evo = S.d.meses.map((m) => ({ m, b: calcBaldes(S.trans, m, S.d.mapa, S.d.alvos, S.d.resumo) }));
+  const cats = despesasPorCategoria(S.trans, mes);
+  return `<select id="anaMes">${options(meses.map((m) => [m, ymLabelLong(m)]), mes)}</select>
+    <div class="card"><h3>Método 50/30/20 em ${ymLabelLong(mes)}</h3><div class="sub">${esc(b.diag)}</div></div>
+    ${b.grupos.map((g) => {
+      const itens = g.id === 'futuro' ? [] : cats.filter((c) => (S.d.mapa[c.cat] === 'necessidades' ? 'necessidades' : 'desejos') === g.id).slice(0, 4);
+      const acima = g.id !== 'futuro' ? g.pct > g.alvo : g.pct < g.alvo;
+      return `<div class="card"><div class="row"><div style="font-weight:700"><span class="sw" style="background:var(--${COR_BALDE[g.id]})"></span>${g.nome}</div><b class="num">${brl(g.valor)}</b></div>
+        <div class="row sub"><span>${pct(g.pct)} da renda</span><span>alvo ${pct(g.alvo)} ${b.rec > 0 ? (acima ? '· ' + (g.id === 'futuro' ? 'abaixo' : 'acima') : '· ok') : ''}</span></div>
+        ${barraAlvo(g.pct, g.alvo, COR_BALDE[g.id])}
+        <div class="note">${EXPL[g.id]}</div>
+        ${itens.length ? `<div class="note" style="margin-top:0">${itens.map((c) => `${esc(c.cat)}: <b>${brl0(c.valor)}</b>`).join(' · ')}</div>` : ''}
+        ${g.id === 'futuro' && b.investido ? `<div class="note">Deste mês, ${brl(Math.abs(b.investido))} ${b.investido > 0 ? 'foram aplicados em investimentos' : 'foram resgatados de investimentos'}.</div>` : ''}</div>`;
+    }).join('')}
+    ${evo.length > 1 ? `<div class="card"><h3>Mês a mês</h3>${barras({ labels: evo.map((e) => ymLabel(e.m)), empilhado: true, series: [
+      { nome: 'Necessidades', cls: 's1', valores: evo.map((e) => e.b.grupos[0].valor) }, { nome: 'Desejos', cls: 's2', valores: evo.map((e) => e.b.grupos[1].valor) },
+      { nome: 'Futuro', cls: 's6', valores: evo.map((e) => e.b.grupos[2].valor) }] })}
+      <div class="note">Os alvos (${S.d.alvos.necessidades}/${S.d.alvos.desejos}/${S.d.alvos.futuro}) e quais categorias são necessidades podem ser mudados em Metas.</div></div>` : ''}`;
 }
 
 function pagamento(S) {
@@ -100,7 +130,29 @@ function fixos(S) {
     <label style="font-size:12px"><input type="checkbox" class="fx" ${x.fixo === 'S' ? 'checked' : ''}> fixo</label></div></div>`;
   return `<div class="card"><div class="row"><div><div class="sub">Gastos fixos por mês</div><div class="big">${brl(S.d.fixos)}</div></div></div>
     <div class="note">Detectados automaticamente (aparecem em 2 meses ou mais, ou são de categoria fixa). Marque “fixo” ou corrija o valor mensal: isso alimenta o comprometimento e o orçamento. Deixe o valor vazio para usar a média.</div></div>
-    <div class="card tight">${r.map(linha).join('')}</div>`;
+    <div class="card tight">${r.map(linha).join('')}</div>
+    ${calendarioContas(S)}${assinaturasHtml(S)}`;
+}
+
+const STATUS_CHIP = { pago: ['Pago', 'good'], atrasado: ['Passou do dia', 'bad'], 'vence hoje': ['Hoje', 'warn'], 'a vencer': ['A vencer', ''], 'não lançado': ['Não lançado', 'warn'] };
+function calendarioContas(S) {
+  const ag = S.d.agenda;
+  if (!ag.length) return '';
+  const total = ag.reduce((s, a) => s + a.valor, 0);
+  return `<h2>Calendário de contas de ${ymLabelLong(S.d.mesCorrente)}</h2><div class="card tight">${ag.map((a) => {
+    const [t, c] = STATUS_CHIP[a.status] || ['', ''];
+    return `<div class="item" style="cursor:default"><div class="dot">${String(a.dia).padStart(2, '0')}</div><div class="main"><div class="t">${esc(a.nome)}</div><div class="s">costuma cair dia ${a.dia} · ${esc(a.cat)}</div></div><div class="col" style="align-items:flex-end;gap:3px"><div class="v">${brl(a.valor)}</div>${chip(t, c)}</div></div>`;
+  }).join('')}</div><div class="note">Total das contas fixas no mês: ${brl(total)}. O dia é o que mais se repete nos seus lançamentos anteriores.</div>`;
+}
+
+function assinaturasHtml(S) {
+  const a = S.d.assinaturas;
+  if (!a.itens.length) return '';
+  return `<h2>Assinaturas</h2><div class="card"><div class="row"><div><div class="sub">Você paga por ano</div><div class="big">${brl(a.anualTotal)}</div></div><div class="sub" style="text-align:right">${brl(a.mensalTotal)}/mês<br>${a.itens.length} serviços</div></div>
+    <div class="note">Pequenos valores mensais viram um valor grande no ano. Para cada uma, decida: você ainda usa?</div></div>
+    <div class="card tight">${a.itens.map((i) => `<div class="item" style="cursor:default" data-ass="${esc(i.nome)}"><div class="main"><div class="t">${esc(i.nome)}</div><div class="s">${brl(i.mensal)}/mês · <b>${brl(i.anual)}</b> por ano</div></div>
+      <div class="row" style="gap:6px"><button class="small ${i.decisao === 'uso' ? '' : 'sec'}" data-dec="uso">Uso</button><button class="small ${i.decisao === 'cancelar' ? 'danger' : 'sec'}" data-dec="cancelar">Cancelar</button></div></div>`).join('')}</div>
+    ${a.economiaAnual > 0 ? `<div class="card"><div class="sub">Cancelando as marcadas, você economiza</div><div class="big pos">${brl(a.economiaAnual)} <span class="sub">por ano</span></div><div class="note">O app só marca: o cancelamento de verdade é feito no app ou site de cada serviço.</div></div>` : ''}`;
 }
 
 function futuro(S) {
@@ -119,7 +171,7 @@ function insights(S) {
 export function render(S) {
   if (S.d.vazio) return top('Análises', '') + '<div class="card empty">Importe seus extratos em Ajustes para ver as análises.</div>';
   const aba = (S.ui.anaAba ||= 'mensal');
-  const corpo = ({ mensal, receitas, categorias, pagamento, parcelas, fixos, futuro, insights }[aba] || mensal)(S);
+  const corpo = ({ mensal, receitas, categorias, baldes, pagamento, parcelas, fixos, futuro, insights }[aba] || mensal)(S);
   return top('Análises', '') + `<div class="seg" id="abas">${ABAS.map(([k, l]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="corpo">${corpo}</div>`;
 }
 
@@ -131,6 +183,11 @@ export function bind(view, S, act) {
   };
   const sel = view.querySelector('#anaMes');
   if (sel) sel.onchange = (e) => { S.ui.anaMes = e.target.value; act.render(); };
+  view.querySelectorAll('[data-dec]').forEach((b) => b.addEventListener('click', () => {
+    const nome = b.closest('[data-ass]').dataset.ass;
+    const atual = S.assAj[nome];
+    act.saveKV('assAj', { ...S.assAj, [nome]: atual === b.dataset.dec ? '' : b.dataset.dec });
+  }));
   const salvar = async (nome, patch) => act.saveKV('recAj', { ...S.recAj, [nome]: { ...(S.recAj[nome] || {}), ...patch } });
   view.querySelectorAll('.fx').forEach((c) => c.addEventListener('change', () => salvar(c.closest('[data-nome]').dataset.nome, { fixo: c.checked ? 'S' : 'N' })));
   view.querySelectorAll('.vfix').forEach((i) => i.addEventListener('change', () => {

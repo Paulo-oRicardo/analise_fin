@@ -107,3 +107,23 @@ export function pilha(itens, { maxLegenda = 8 } = {}) {
     .join('');
   return barra + leg;
 }
+
+// Barra de progresso com marcador no alvo (ex.: 50/30/20). pct e alvo em fração (0.5 = 50%).
+export function barraAlvo(pct, alvo, cor = 's1') {
+  const escala = Math.max(pct, alvo, 0.01) * 1.15;
+  return `<div class="bar alvo" role="img" aria-label="${Math.round(pct * 100)}% com alvo de ${Math.round(alvo * 100)}%"><i style="width:${(pct / escala) * 100}%;background:var(--${cor})"></i><u style="left:${(alvo / escala) * 100}%"></u></div>`;
+}
+
+// Calendário do mês: cada dia colorido pelo gasto variável (um só tom, do claro ao escuro).
+export function calendario(g) {
+  const nivel = (v) => (v <= 0 || g.maxVar <= 0 ? 0 : Math.min(4, Math.ceil((v / g.maxVar) * 4)));
+  const nomes = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+  const dica = (d) => {
+    const base = `${String(d.dia).padStart(2, '0')}: ${d.total ? brl(d.total) + ' em gastos' : 'sem gastos'}`;
+    return base + (d.itens.length ? ' · ' + d.itens.slice(0, 3).map((i) => `${i.nome} ${brl0(i.valor)}`).join(', ') : '');
+  };
+  const vazios = Array.from({ length: g.offset }, () => '<span class="cal-d vazio"></span>').join('');
+  const dias = g.dias.map((d) => `<span class="cal-d n${d.passou ? nivel(d.variavel) : 0} ${d.passou ? '' : 'futuro'} ${d.passou && d.variavel === 0 ? 'zero' : ''}" data-tip="${esc(dica(d))}">${d.dia}</span>`).join('');
+  return `<div class="cal">${nomes.map((n) => `<span class="cal-h">${n}</span>`).join('')}${vazios}${dias}</div>
+    <div class="legend" style="align-items:center"><span>menos</span>${[0, 1, 2, 3, 4].map((n) => `<span class="cal-d n${n}" style="width:16px;height:16px;aspect-ratio:auto;border-radius:4px"></span>`).join('')}<span>mais gasto variável</span></div>`;
+}

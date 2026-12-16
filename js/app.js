@@ -14,14 +14,17 @@ import * as analises from './pages/analises.js';
 import * as metas from './pages/metas.js';
 import * as investir from './pages/investir.js';
 import * as ajustes from './pages/ajustes.js';
+import * as revisao from './pages/revisao.js';
+import * as guia from './pages/guia.js';
 
-const PAGES = { inicio, lancamentos, add, analises, metas, investir, ajustes };
+const PAGES = { inicio, lancamentos, add, analises, metas, investir, ajustes, revisao, guia };
 
 export const S = {
   trans: [], rules: [], d: null, ui: {},
   settings: { titular: '', empregadores: [], regrasImportadas: [], regrasAprendidas: [], rendaRef: null },
   metaHist: [{ de: '0000-00', valor: CONFIG.metaMensal }],
   limites: {}, objetivos: [], recAj: {}, ignorados: [], walletSeen: [],
+  alvos: { ...CONFIG.alvos }, baldesAj: {}, assAj: {}, revisoes: {},
   invest: { ativos: [], cdi: CONFIG.cdiPadrao, ir: CONFIG.irPadrao },
   metaLP: { nome: 'Meta de longo prazo', alvo: 100000, prazo: '' },
 };
@@ -29,11 +32,12 @@ export const S = {
 // ---------- carga e cálculo
 async function load() {
   const g = (k, d) => DB.kvGet(k, d);
-  const [tx, settings, metaHist, limites, objetivos, invest, metaLP, recAj, ignorados, walletSeen] = await Promise.all([
+  const [tx, settings, metaHist, limites, objetivos, invest, metaLP, recAj, ignorados, walletSeen, alvos, baldesAj, assAj, revisoes] = await Promise.all([
     DB.getAllTx(), g('settings', S.settings), g('metaHist', S.metaHist), g('limites', S.limites), g('objetivos', S.objetivos),
     g('invest', S.invest), g('metaLP', S.metaLP), g('recAj', S.recAj), g('ignorados', S.ignorados), g('walletSeen', S.walletSeen),
+    g('alvos', S.alvos), g('baldesAj', S.baldesAj), g('assAj', S.assAj), g('revisoes', S.revisoes),
   ]);
-  Object.assign(S, { settings: { ...S.settings, ...settings }, metaHist, limites, objetivos, invest, metaLP, recAj, ignorados, walletSeen });
+  Object.assign(S, { settings: { ...S.settings, ...settings }, metaHist, limites, objetivos, invest, metaLP, recAj, ignorados, walletSeen, alvos, baldesAj, assAj, revisoes });
   S.trans = tx.map(finalize);
   await migrar();
   recompute();

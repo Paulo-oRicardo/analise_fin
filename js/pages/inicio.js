@@ -1,8 +1,9 @@
 import { brl, brl0, esc, pct, ymLabel, ymLabelLong, fmtDM, fmtDMY } from '../format.js';
 import { top, chip, ICON, valorHtml, iniciais } from '../ui.js';
-import { anel, barraProgresso, pilha } from '../charts.js';
+import { anel, barraProgresso, pilha, calendario } from '../charts.js';
 import { statusLimite, metaFor } from '../goals.js';
-import { resumoMes, fontesReceita, despesasPorCategoria, porFormaPagamento } from '../analytics.js';
+import { resumoMes, fontesReceita, despesasPorCategoria, porFormaPagamento, cadaCem, gastosPorDia } from '../analytics.js';
+import { CONFIG } from '../config-default.js';
 
 // meses disponíveis no seletor: os que têm dados + o mês atual
 const mesesSeletor = (d) => [...new Set([...d.meses, d.mesCorrente])].sort().reverse();
@@ -41,6 +42,47 @@ function resumoHtml(S, mes) {
       <div class="card" data-ana="receitas" style="cursor:pointer;margin:0"><div class="sub">De onde veio</div>${fontes.slice(0, 3).map((f) => `<div class="row" style="font-size:13px;padding-top:4px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.nome)}</span><b class="num">${brl0(f.total)}</b></div>`).join('') || '<div class="note">Nenhuma receita</div>'}</div>
       <div class="card" data-ana="categorias" style="cursor:pointer;margin:0"><div class="sub">Para onde foi</div>${cats.slice(0, 3).map((c) => `<div class="row" style="font-size:13px;padding-top:4px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.cat)}</span><b class="num">${brl0(c.valor)}</b></div>`).join('') || '<div class="note">Nenhum gasto</div>'}</div>
     </div>` : ''}`;
+}
+
+// Banner de revisão mensal (primeiros 10 dias do mês)
+function revisaoHtml(S) {
+  const rv = S.d.revisao;
+  if (!rv) return '';
+  return `<div class="card" data-go="revisao" style="cursor:pointer;border-color:var(--accent)"><div class="row"><div><div style="font-weight:700">Revisão de ${ymLabelLong(rv.mes)}</div>
+    <div class="sub">10 minutos para entender o mês e ajustar o próximo · ${rv.feitos} de ${rv.total} passos em dia</div></div><span class="chip good">Começar ›</span></div>${barraProgresso(rv.feitos / rv.total, 'good')}</div>`;
+}
+
+// "De cada R$ 100 que entraram, para onde foi"
+function cadaCemHtml(S, mes) {
+  const c = cadaCem(S.trans, mes, S.d.resumo);
+  if (!c.itens.length) return '';
+  const cores = ['s1', 's2', 's3', 's4'];
+  const top4 = c.itens.slice(0, 4).map((i, k) => ({ rotulo: i.cat, valor: i.por100, cor: cores[k] }));
+  const resto = c.itens.slice(4).reduce((s, i) => s + i.por100, 0);
+  if (resto > 0) top4.push({ rotulo: 'Outras categorias', valor: resto, cor: 's0' });
+  if (c.temReceita && c.sobra > 0) top4.push({ rotulo: 'Sobrou', valor: c.sobraPor100, cor: 's6' });
+  const fmt = (v) => `R$ ${v.toFixed(0)}`;
+  const linhas = top4.map((i) => `<div class="row" style="padding:4px 0;font-size:14px"><span><span class="sw" style="background:var(--${i.cor})"></span>${esc(i.rotulo)}</span><b class="num">${fmt(i.valor)}</b></div>`).join('');
+  const total = top4.reduce((s, i) => s + i.valor, 0) || 1;
+  const barra = `<div class="stack">${top4.map((i) => `<i style="width:${(100 * i.valor) / total}%;background:var(--${i.cor})" data-tip="${esc(`${i.rotulo}: R$ ${i.valor.toFixed(2).replace('.', ',')} de cada R$ 100`)}"></i>`).join('')}</div>`;
+  return `<div class="card" data-ana="baldes" style="cursor:pointer"><div class="row"><div class="sub">De cada R$ 100 que ${c.temReceita ? 'entraram' : 'saíram'}, para onde foi</div><span class="sub">50/30/20 ›</span></div>
+    ${barra}${linhas}
+    ${c.temReceita && c.sobra < 0 ? `<div class="note neg">Gastou R$ ${Math.abs(c.sobraPor100).toFixed(0)} a mais do que entrou, para cada R$ 100 de receita.</div>` : ''}</div>`;
+}
+
+// Calendário com o gasto variável de cada dia
+function calendarioHtml(S, mes) {
+  const g = gastosPorDia(S.trans, mes, CONFIG, S.d.hoje);
+  return `<div class="card"><div class="row"><div class="sub">Seu mês, dia a dia</div><span class="chip ${g.diasSemGasto >= g.diasContados / 3 ? 'good' : ''}">${g.diasSemGasto} de ${g.diasContados} dias sem gasto variável</span></div>${calendario(g)}
+    <div class="note">Toque num dia para ver os gastos. Contornos verdes: dias em que você não gastou com nada do dia a dia (contas fixas e parcelas não contam).</div></div>`;
+}
+
+// Contas fixas que ainda vão vencer neste mês
+function contasHtml(S) {
+  const lst = S.d.agenda.filter((a) => a.status !== 'pago').slice(0, 6);
+  if (!lst.length) return '';
+  const chipDe = (st) => (st === 'atrasado' ? chip('Confira: passou do dia', 'bad') : st === 'vence hoje' ? chip('Vence hoje', 'warn') : '');
+  return `<h2>Próximas contas</h2><div class="card tight">${lst.map((a) => `<div class="item" data-ana="fixos"><div class="dot">${String(a.dia).padStart(2, '0')}</div><div class="main"><div class="t">${esc(a.nome)}</div><div class="s">costuma cair dia ${a.dia} · ${esc(a.cat)}</div></div><div class="col" style="align-items:flex-end;gap:3px"><div class="v">${brl(a.valor)}</div>${chipDe(a.status)}</div></div>`).join('')}</div>`;
 }
 
 // Crédito x débito x Pix… do mês, num relance
@@ -82,7 +124,7 @@ function andamentoHtml(S) {
       <div class="hr"></div>
       ${linhaValor('Receita prevista', brl(a.recPrev), { sub: d.renda > 0 ? `maior entre o que já entrou (${brl0(a.recAgora)}) e sua renda de referência (${brl0(d.renda)})` : 'sua renda de referência não está definida: usando só o que já entrou' })}
       ${linhaValor('Já gasto', brl(a.despAgora))}
-      ${linhaValor('Fixos que ainda vão cair', brl(a.fixosPend))}
+      ${linhaValor('Contas fixas que ainda vão cair', brl(a.fixosPend), { sub: 'veja as datas em Próximas contas, abaixo' })}
       ${linhaValor('Gastos do dia a dia até o fim do mês', brl(a.ritmo * a.diasRestantes), { sub: `no ritmo atual de ${brl(a.ritmo)} por dia` })}
     </div>`;
 }
@@ -111,7 +153,8 @@ export function render(S) {
   if (d.vazio)
     return top('Finanças', 'Bem-vindo') + `<div class="card empty"><h3>Comece importando seus dados</h3>
       <p>Importe os CSVs de extrato e fatura do C6 e do Nubank, ou registre um gasto à mão. O app categoriza tudo sozinho.</p>
-      <div class="row" style="justify-content:center;gap:8px"><button data-go="ajustes">Importar extratos</button><button class="sec" data-go="add">Adicionar gasto</button></div></div>`;
+      <div class="row" style="justify-content:center;gap:8px"><button data-go="ajustes">Importar extratos</button><button class="sec" data-go="add">Adicionar gasto</button></div>
+      <div style="margin-top:12px"><button class="sec small" data-go="guia">Como usar o app para poupar</button></div></div>`;
 
   const meses = mesesSeletor(d);
   const mes = meses.includes(S.ui.inicioMes) ? S.ui.inicioMes : d.mesCorrente;
@@ -121,9 +164,13 @@ export function render(S) {
 
   return top('Início', '') +
     `<div class="chips" id="meses">${meses.map((m) => `<button data-mes="${m}" class="${m === mes ? 'on' : ''}">${ymLabel(m)}</button>`).join('')}</div>
+    ${atual ? revisaoHtml(S) : ''}
     ${resumoHtml(S, mes)}
+    ${cadaCemHtml(S, mes)}
+    ${calendarioHtml(S, mes)}
     ${pagamentoHtml(S, mes)}
     ${atual ? andamentoHtml(S) : metaFechadaHtml(S, mes)}
+    ${atual ? contasHtml(S) : ''}
     ${alertasHtml(S, mes)}
     ${atual && prox ? `<div class="card" data-ana="futuro" style="cursor:pointer"><div class="row"><div><div class="sub">Já comprometido em ${ymLabelLong(prox.mes)}</div><div class="big">${d.renda > 0 ? pct(prox.pct) : brl0(prox.total)}</div></div>
       <div class="sub" style="text-align:right">parcelas ${brl0(prox.parcelas)}<br>fixos ${brl0(prox.fixos)}</div></div>

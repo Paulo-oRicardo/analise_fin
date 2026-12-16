@@ -10,6 +10,13 @@ export const CONFIG = {
     'Alimentação - Delivery', 'Alimentação - Restaurantes', 'Alimentação - Mercado',
     'Transporte', 'Transferências p/ pessoas', 'Compras', 'Lazer', 'Viagem', 'Outros (revisar)',
   ],
+  // Método 50/30/20: o que é necessidade (o resto conta como desejo). O usuário pode mover categorias em Metas.
+  baldes: {
+    'Imóvel': 'necessidades', 'Moradia': 'necessidades', 'Contas da casa': 'necessidades', 'Educação': 'necessidades',
+    'Saúde & Bem-estar': 'necessidades', 'Alimentação - Mercado': 'necessidades', 'Transporte': 'necessidades',
+    'Tarifas & Serviços financeiros': 'necessidades', 'Débito automático (revisar)': 'necessidades',
+  },
+  alvos: { necessidades: 50, desejos: 30, futuro: 20 },
   mapaBanco: {
     'Restaurante / Lanchonete / Bar': 'Alimentação - Restaurantes',
     'Supermercados / Mercearia / Padarias / Lojas de Conveniência': 'Alimentação - Mercado',

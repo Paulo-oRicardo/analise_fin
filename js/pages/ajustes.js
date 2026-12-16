@@ -6,7 +6,8 @@ export function render(S) {
   const st = S.settings, n = S.trans.length;
   const cob = S.d.cob || {};
   return top('Ajustes', '', false) +
-    `<div class="card"><h3>Importar extratos e faturas (CSV)</h3>
+    `<div class="grid2"><button class="sec" data-go="revisao">Revisão do mês</button><button class="sec" data-go="guia">Como poupar</button></div>
+    <div class="card"><h3>Importar extratos e faturas (CSV)</h3>
       <div class="sub">C6 (conta e fatura) e Nubank (conta e fatura). Pode misturar arquivos e repetir períodos: o app não duplica.</div>
       <button class="block" id="impBtn" style="margin-top:10px">Escolher arquivos…</button>
       <input id="impFiles" type="file" accept=".csv,text/csv" multiple hidden>
