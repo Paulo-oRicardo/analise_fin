@@ -35,6 +35,7 @@ async function load() {
   ]);
   Object.assign(S, { settings: { ...S.settings, ...settings }, metaHist, limites, objetivos, invest, metaLP, recAj, ignorados, walletSeen });
   S.trans = tx.map(finalize);
+  await migrar();
   recompute();
 }
 
@@ -45,6 +46,20 @@ export function recompute() {
 
 // ---------- ações
 const saveKV = async (k, v) => { S[k] = v; await DB.kvSet(k, v); };
+
+// Quando uma versão nova muda a lógica de categorização, reaplica as regras nos lançamentos já guardados.
+// Correções feitas à mão (categoria/tipo ajustados) são mantidas.
+const REGRAS_VERSAO = 3;
+async function migrar() {
+  const v = await DB.kvGet('regrasVersao', 0);
+  if (v >= REGRAS_VERSAO) return;
+  if (S.trans.length) {
+    S.rules = buildRules(S.settings);
+    await recategorizeAll();
+    S.ui.atualizado = true;
+  }
+  await DB.kvSet('regrasVersao', REGRAS_VERSAO);
+}
 
 function recategorizeAll() {
   for (const t of S.trans) { Object.assign(t, categorizeOne(t, S.rules)); finalize(t); }
@@ -206,6 +221,13 @@ export async function start() {
   window.addEventListener('hashchange', () => { act.closeModal(); render(); scrollTo(0, 0); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && todayISO() !== S.d?.hoje) { recompute(); render(); } });
   render();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (S.ui.atualizado) act.toast('App atualizado: seus lançamentos foram mantidos e recategorizados');
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // quando uma versão nova é instalada, recarrega uma vez para já usar o código novo
+    const jaTinha = !!navigator.serviceWorker.controller;
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (jaTinha && !recarregou) { recarregou = true; location.reload(); } });
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 start();
