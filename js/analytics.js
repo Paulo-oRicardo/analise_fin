@@ -273,3 +273,49 @@ export function gerarInsights(trans, ctx) {
   if (rev.length) ins.push(['Para revisar', `${rev.length} lançamentos sem categoria clara (${brl(-sum(rev.map((t) => t.valor)))}). Toque no lançamento para categorizar; o app aprende a regra.`]);
   return ins;
 }
+
+// ---------- visão de um mês inteiro (Início) e receitas (Análises)
+const contaDe = (origem) => String(origem || '').replace(/ (Conta|Cartão)$/, '');
+
+// Totais do mês + o que sobrou do mês anterior (só sobra positiva passa adiante)
+export function resumoMes(trans, mes, resumo = resumoMensal(trans)) {
+  const cur = resumo[mes] || { mes, rec: 0, desp: 0, invest: 0, salario: 0, nDesp: 0, saldo: 0, taxa: 0 };
+  const mesAnterior = ymAdd(mes, -1);
+  const prev = resumo[mesAnterior];
+  const sobraAnterior = prev ? round2(Math.max(prev.saldo, 0)) : 0;
+  const internas = trans.filter((t) => t.mesRef === mes && t.tipo === 'Transferência interna');
+  return {
+    ...cur, mesAnterior, sobraAnterior, disponivel: round2(cur.saldo + sobraAnterior),
+    movidoEntreContas: round2(-sum(internas.filter((t) => t.valor < 0).map((t) => t.valor))),
+  };
+}
+
+// Fontes de receita do mês: quanto veio de cada origem, em que dia e em qual conta caiu
+export function fontesReceita(trans, mes) {
+  const g = new Map();
+  for (const t of trans) {
+    if (t.tipo !== 'Receita' || t.mesRef !== mes) continue;
+    const x = g.get(t.nome) || { nome: t.nome, cat: t.cat, total: 0, itens: [] };
+    x.total += t.valor;
+    x.itens.push({ date: t.date, valor: t.valor, conta: contaDe(t.origem) });
+    g.set(t.nome, x);
+  }
+  return [...g.values()]
+    .map((x) => ({ ...x, total: round2(x.total), itens: x.itens.sort((a, b) => (a.date < b.date ? -1 : 1)) }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export function receitasPorDia(trans, mes) {
+  return trans
+    .filter((t) => t.tipo === 'Receita' && t.mesRef === mes)
+    .map((t) => ({ date: t.date, nome: t.nome, cat: t.cat, conta: contaDe(t.origem), valor: t.valor }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : b.valor - a.valor));
+}
+
+// Dinheiro que só mudou de uma conta sua para outra: não é receita nem gasto
+export function entreContas(trans, mes) {
+  return trans
+    .filter((t) => t.tipo === 'Transferência interna' && t.mesRef === mes)
+    .map((t) => ({ date: t.date, rota: t.nome, conta: contaDe(t.origem), valor: t.valor }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+}

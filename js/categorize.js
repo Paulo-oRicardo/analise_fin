@@ -28,11 +28,27 @@ function compile(rule) {
   return { ...rule, test };
 }
 
+// Identifica o banco citado na descrição (para mostrar de/para qual conta sua o dinheiro foi)
+const BANCOS = [['CAIXA ECONOMICA', 'Caixa'], ['BCO C6', 'C6'], ['C6 S.A', 'C6'], ['NU PAGAMENTOS', 'Nubank'], ['NUBANK', 'Nubank'],
+  ['ITAU', 'Itaú'], ['BRADESCO', 'Bradesco'], ['SANTANDER', 'Santander'], ['BANCO DO BRASIL', 'Banco do Brasil'], ['BANCO INTER', 'Inter'],
+  ['REVOLUT', 'Revolut'], ['PICPAY', 'PicPay'], ['MERCADO PAGO', 'Mercado Pago']];
+export function bancoCitado(texto) {
+  const t = norm(texto);
+  return (BANCOS.find(([k]) => t.includes(k)) || [])[1] || '';
+}
+const contaDaOrigem = (origem) => String(origem || '').replace(/ (Conta|Cartão)$/, '');
+
+// "Nubank → C6": de onde para onde foi uma transferência entre suas próprias contas
+export function rotuloTransferencia(r) {
+  const aqui = contaDaOrigem(r.origem), outra = bancoCitado(r.descricao);
+  return r.valor < 0 ? `${aqui} → ${outra || 'outra conta sua'}` : `${outra || 'Outra conta sua'} → ${aqui}`;
+}
+
 // Monta a lista final: aprendidas > importadas > titular/empregadores > padrão
 export function buildRules(settings = {}) {
   const dyn = [];
   if (settings.titular && norm(settings.titular).length > 5)
-    dyn.push({ padrao: settings.titular, cat: 'Transferência entre contas', tipo: 'Transferência interna', nome: 'Contas próprias' });
+    dyn.push({ padrao: settings.titular, cat: 'Transferência entre contas', tipo: 'Transferência interna', nome: '' });
   for (const e of settings.empregadores || [])
     if (norm(e).length > 2) dyn.push({ padrao: e, cat: 'Salário', tipo: 'Receita', nome: e + ' (salário)' });
   return [...(settings.regrasAprendidas || []), ...(settings.regrasImportadas || []), ...dyn, ...DEFAULT_RULES].map(compile);
@@ -47,7 +63,8 @@ export function categorizeOne(r, rules, mapaBanco = CONFIG.mapaBanco) {
   if (!cat && r.catBanco && r.catBanco !== '-') cat = mapaBanco[r.catBanco] || r.catBanco;
   if (!cat) cat = r.valor < 0 ? 'Outros (revisar)' : 'Outras receitas';
   if (!tipo) tipo = r.valor < 0 || String(r.origem).endsWith('Cartão') ? 'Despesa' : 'Receita';
-  return { catAuto: cat, tipoAuto: tipo, nome: nome || titleCase(r.nome) };
+  if (!nome && tipo === 'Transferência interna') nome = rotuloTransferencia(r);
+  return { catAuto: cat, tipoAuto: tipo, nome: nome || titleCase(r.nomeOrig ?? r.nome) };
 }
 
 // Preenche cat/tipo "efetivos" (ajuste do usuário vence o automático)

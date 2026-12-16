@@ -3,7 +3,7 @@ export const CONFIG = {
   metaMensal: 1800,
   mesesProjecao: 12,
   categoriasFixas: [
-    'Moradia', 'Contas da casa', 'Educação', 'Assinaturas & Digitais',
+    'Imóvel', 'Moradia', 'Contas da casa', 'Educação', 'Assinaturas & Digitais',
     'Saúde & Bem-estar', 'Tarifas & Serviços financeiros', 'Débito automático (revisar)',
   ],
   categoriasVariaveis: [

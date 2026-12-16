@@ -2,7 +2,7 @@ import { brl, esc, fmtDMY, ymLabel, ymLabelLong } from '../format.js';
 import { top, options, valorHtml, iniciais, chip, categorias, FORA_DOS_TOTAIS } from '../ui.js';
 import { CONFIG } from '../config-default.js';
 
-const TIPO_CHIPS = [['todos', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas'], ['outros', 'Fora dos totais'], ['revisar', 'Revisar']];
+const TIPO_CHIPS = [['todos', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas'], ['outros', 'Entre contas e outros'], ['revisar', 'Revisar']];
 
 function filtros(S) {
   const f = (S.ui.lanc ||= { mes: undefined, q: '', tipo: 'todos', cat: '' });
@@ -31,7 +31,7 @@ function listaHtml(S) {
     const pend = t.source !== 'csv';
     html += `<div class="item ${fora ? 'dim' : ''}" data-id="${esc(t.id)}"><div class="dot">${iniciais(t.nome)}</div>
       <div class="main"><div class="t">${esc(t.nome)}${t.parcela ? `<span class="tag">${esc(t.parcela)}</span>` : ''}${pend ? `<span class="tag">${t.source === 'wallet' ? 'Wallet' : 'manual'}</span>` : ''}</div>
-      <div class="s">${esc(t.cat)}${fora ? ' · fora dos totais' : ''} · ${esc(t.meio)}</div></div>
+      <div class="s">${esc(t.cat)}${fora ? ' · não conta como gasto nem receita' : ''} · ${esc(t.meio)}</div></div>
       <div class="v">${valorHtml(t.valor)}</div></div>`;
   }
   return `<div class="note">${lst.length} lançamentos · despesas: ${brl(tot)}</div><div class="card tight">${html}</div>`;

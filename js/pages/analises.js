@@ -1,9 +1,10 @@
 import { brl, brl0, esc, pct, ymLabel, ymLabelLong } from '../format.js';
 import { top, options, chip, iniciais, lerNumero } from '../ui.js';
 import { barras, hbarras, barraProgresso } from '../charts.js';
-import { despesasPorCategoria, maioresGastos } from '../analytics.js';
+import { despesasPorCategoria, maioresGastos, fontesReceita, receitasPorDia, entreContas, resumoMes } from '../analytics.js';
+import { fmtDM } from '../format.js';
 
-const ABAS = [['mensal', 'Mensal'], ['categorias', 'Categorias'], ['parcelas', 'Parcelas'], ['fixos', 'Fixos'], ['futuro', 'Futuro'], ['insights', 'Insights']];
+const ABAS = [['mensal', 'Mensal'], ['receitas', 'Receitas'], ['categorias', 'Gastos'], ['parcelas', 'Parcelas'], ['fixos', 'Fixos'], ['futuro', 'Futuro'], ['insights', 'Insights']];
 
 function mensal(S) {
   const p = S.d.persp.meses;
@@ -19,13 +20,37 @@ function mensal(S) {
       ${m.completo ? (m.bateu ? chip('Meta batida', 'good') : chip(`Faltou ${brl0(-m.dif)}`, 'bad')) : chip('Parcial')}</div></div>`).join('')}</div>`;
 }
 
-function categorias(S) {
+const mesAnalise = (S) => {
   const meses = S.d.meses.slice().reverse();
-  const mes = (S.ui.anaMes ||= meses.includes(S.d.mesBase) ? S.d.mesBase : meses[0]);
+  if (!meses.includes(S.ui.anaMes)) S.ui.anaMes = meses.includes(S.d.mesBase) ? S.d.mesBase : meses[0];
+  return [S.ui.anaMes, meses];
+};
+
+function receitas(S) {
+  const [mes, meses] = mesAnalise(S);
+  const r = resumoMes(S.trans, mes, S.d.resumo);
+  const fontes = fontesReceita(S.trans, mes), dias = receitasPorDia(S.trans, mes), mov = entreContas(S.trans, mes);
+  const nomeAnt = ymLabelLong(r.mesAnterior).split(' de ')[0];
+  return `<select id="anaMes">${options(meses.map((m) => [m, ymLabelLong(m)]), mes)}</select>
+    <div class="card"><div class="sub">Entrou em ${ymLabelLong(mes)}</div><div class="big pos">${brl(r.rec)}</div>
+      <div class="sub">${fontes.length} ${fontes.length === 1 ? 'fonte' : 'fontes'} · ${dias.length} ${dias.length === 1 ? 'entrada' : 'entradas'}${r.sobraAnterior > 0 ? ` · ↪ mais ${brl(r.sobraAnterior)} que sobraram de ${nomeAnt}` : ''}</div>
+      ${fontes.length ? `<div class="hr"></div>${hbarras(fontes.map((f) => ({ rotulo: f.nome, valor: f.total })), { total: r.rec, cor: 'good' })}` : ''}</div>
+
+    ${fontes.length ? `<h2>De cada fonte</h2>${fontes.map((f) => `<div class="card"><div class="row"><div><div style="font-weight:700">${esc(f.nome)}</div><div class="sub">${esc(f.cat)}</div></div><b class="num pos">${brl(f.total)}</b></div>
+      ${f.itens.map((i) => `<div class="row sub" style="padding-top:5px"><span>${fmtDM(i.date)} · caiu no ${esc(i.conta)}</span><span class="num">${brl(i.valor)}</span></div>`).join('')}</div>`).join('')}` : '<div class="card empty">Nenhuma receita neste mês.</div>'}
+
+    ${dias.length ? `<h2>Dia a dia</h2><div class="card tight">${dias.map((x) => `<div class="item" style="cursor:default"><div class="dot">${x.date.slice(8)}</div><div class="main"><div class="t">${esc(x.nome)}</div><div class="s">${fmtDM(x.date)} · entrou no ${esc(x.conta)}</div></div><div class="v pos">+${brl(x.valor)}</div></div>`).join('')}</div>` : ''}
+
+    ${mov.length ? `<h2>Entre suas contas</h2><div class="card tight">${mov.map((x) => `<div class="item dim" style="cursor:default;opacity:.8"><div class="dot">⇄</div><div class="main"><div class="t">${esc(x.rota)}</div><div class="s">${fmtDM(x.date)} · registrado no extrato ${esc(x.conta)}</div></div><div class="v">${brl(Math.abs(x.valor))}</div></div>`).join('')}</div>
+      <div class="note">Dinheiro que só mudou de uma conta sua para outra. Não entra como receita nem como gasto. A mesma transferência pode aparecer duas vezes: na saída de uma conta e na entrada da outra.</div>` : ''}`;
+}
+
+function categorias(S) {
+  const [mes, meses] = mesAnalise(S);
   const cats = despesasPorCategoria(S.trans, mes), total = cats.reduce((s, c) => s + c.valor, 0);
   const mg = maioresGastos(S.trans, mes, 10);
   return `<select id="anaMes">${options(meses.map((m) => [m, ymLabelLong(m)]), mes)}</select>
-    <div class="card"><div class="row"><h3>Onde mais gasta</h3><b class="num">${brl(total)}</b></div>${hbarras(cats.slice(0, 12).map((c) => ({ rotulo: c.cat, valor: c.valor })), { total })}</div>
+    <div class="card"><div class="row"><h3>Para onde foi o dinheiro</h3><b class="num">${brl(total)}</b></div>${hbarras(cats.slice(0, 12).map((c) => ({ rotulo: c.cat, valor: c.valor })), { total })}</div>
     <h2>10 maiores gastos</h2><div class="card tight">${mg.map((t) => `<div class="item" style="cursor:default"><div class="dot">${iniciais(t.nome)}</div><div class="main"><div class="t">${esc(t.nome)}</div><div class="s">${t.date.slice(8)}/${t.date.slice(5, 7)} · ${esc(t.cat)}</div></div><div class="v">${brl(-t.valor)}</div></div>`).join('')}</div>`;
 }
 
@@ -69,7 +94,7 @@ function insights(S) {
 export function render(S) {
   if (S.d.vazio) return top('Análises', '') + '<div class="card empty">Importe seus extratos em Ajustes para ver as análises.</div>';
   const aba = (S.ui.anaAba ||= 'mensal');
-  const corpo = { mensal, categorias, parcelas, fixos, futuro, insights }[aba](S);
+  const corpo = ({ mensal, receitas, categorias, parcelas, fixos, futuro, insights }[aba] || mensal)(S);
   return top('Análises', '') + `<div class="seg" id="abas">${ABAS.map(([k, l]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="corpo">${corpo}</div>`;
 }
 

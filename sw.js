@@ -1,5 +1,5 @@
 // Service worker: guarda o app no aparelho para abrir offline. Aumente VERSION a cada publicação.
-const VERSION = 'financas-v1';
+const VERSION = 'financas-v2';
 const ARQUIVOS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
