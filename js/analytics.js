@@ -319,3 +319,63 @@ export function entreContas(trans, mes) {
     .map((t) => ({ date: t.date, rota: t.nome, conta: contaDe(t.origem), valor: t.valor }))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
+
+// ---------- formas de pagamento (crédito x débito x Pix…)
+// Ordem fixa = cor fixa de cada forma em todos os gráficos
+export const FORMAS = [
+  ['Crédito', 's1'], ['Débito', 's2'], ['Pix', 's3'], ['Boleto', 's4'], ['Débito automático', 's5'],
+  ['Dinheiro', 's6'], ['Aproximação (Wallet)', 's7'], ['Outros', 's0'],
+];
+export const corForma = (f) => (FORMAS.find(([n]) => n === f) || FORMAS[FORMAS.length - 1])[1];
+
+export function formaPagamento(t) {
+  const m = norm(`${t.meio} ${t.descricao}`);
+  if (String(t.origem).endsWith('Cartão') || m.includes('CARTAO DE CREDITO')) return 'Crédito';
+  if (/CARTAO DE DEBITO|COMPRA NO DEBITO|DEBITO CARTAO/.test(m)) return 'Débito';
+  if (t.origem === 'Wallet' || /WALLET|APPLE PAY/.test(m)) return 'Aproximação (Wallet)';
+  if (/\bPIX\b/.test(m)) return 'Pix';
+  if (m.includes('BOLETO')) return 'Boleto';
+  if (m.includes('DINHEIRO')) return 'Dinheiro';
+  if (/CONTA CORRENTE|DEBITO EM CONTA/.test(m)) return 'Débito automático';
+  return 'Outros';
+}
+
+// Qual cartão/conta (para separar C6 final 7981, C6 final 4621, Nubank…)
+function meioDetalhe(t) {
+  const fim = /final (\d{4})/.exec(t.meio);
+  const base = String(t.origem).replace(/ (Conta|Cartão)$/, '');
+  return fim ? `${base} final ${fim[1]}` : t.origem === 'Manual' ? 'Registrado à mão' : base;
+}
+
+const topN = (map, n) => [...map].map(([nome, valor]) => ({ nome, valor: round2(valor) })).sort((a, b) => b.valor - a.valor).slice(0, n);
+
+// Gastos do mês (ou de todo o período, mes = null) agrupados por forma de pagamento
+export function porFormaPagamento(trans, mes = null) {
+  const g = new Map();
+  for (const t of trans) {
+    if (t.tipo !== 'Despesa' || (mes && t.mesRef !== mes)) continue;
+    const f = formaPagamento(t);
+    const x = g.get(f) || { forma: f, cor: corForma(f), total: 0, n: 0, cats: new Map(), lojas: new Map(), meios: new Map() };
+    const v = -t.valor;
+    x.total += v; x.n++;
+    x.cats.set(t.cat, (x.cats.get(t.cat) || 0) + v);
+    x.lojas.set(t.nome, (x.lojas.get(t.nome) || 0) + v);
+    x.meios.set(meioDetalhe(t), (x.meios.get(meioDetalhe(t)) || 0) + v);
+    g.set(f, x);
+  }
+  const total = sum([...g.values()].map((x) => x.total));
+  const formas = [...g.values()]
+    .map((x) => ({ forma: x.forma, cor: x.cor, total: round2(x.total), n: x.n, ticket: round2(x.total / x.n), pct: total > 0 ? x.total / total : 0,
+      cats: topN(x.cats, 5), lojas: topN(x.lojas, 3), meios: topN(x.meios, 4) }))
+    .sort((a, b) => b.total - a.total);
+  return { total: round2(total), formas };
+}
+
+// Evolução mês a mês por forma de pagamento
+export function formasPorMes(trans) {
+  const meses = listaMeses(trans);
+  const usadas = FORMAS.map(([f]) => f).filter((f) => trans.some((t) => t.tipo === 'Despesa' && formaPagamento(t) === f));
+  const val = Object.fromEntries(usadas.map((f) => [f, Object.fromEntries(meses.map((m) => [m, 0]))]));
+  for (const t of trans) if (t.tipo === 'Despesa') val[formaPagamento(t)][t.mesRef] -= t.valor;
+  return { meses, series: usadas.map((f) => ({ forma: f, cor: corForma(f), valores: meses.map((m) => round2(val[f][m])) })) };
+}

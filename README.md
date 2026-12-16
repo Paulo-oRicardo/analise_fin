@@ -7,9 +7,9 @@ no aparelho** (IndexedDB). Este repositório contém apenas o código, sem nenhu
 - **Início**: meta de economia do mês (padrão R$ 1.800, editável), previsão de fechamento e “pode gastar R$ X por dia”.
 - **Importar** CSV de extrato e fatura do C6 e do Nubank (reconhece o formato pelo conteúdo; períodos repetidos não duplicam).
 - **Adicionar** gasto ou entrada à mão, com categoria sugerida.
-- **Apple Wallet**: gastos por aproximação entram sozinhos pelo Atalhos do iOS (veja `atalho/COMO_CONFIGURAR_WALLET.md`).
+- **Apple Wallet**: gastos por aproximação entram sozinhos pelo Atalhos do iOS (veja `atalho/COMO_CONFIGURAR_WALLET.md`; em inglês: `atalho/HOW_TO_SET_UP_WALLET.md`).
 - **Categorização automática** por regras; ao corrigir uma categoria o app aprende a regra.
-- **Análises**: mensal, categorias, maiores gastos, parcelas (quanto falta e até quando), gastos fixos, comprometimento
+- **Análises**: mensal, receitas por fonte, gastos por categoria, formas de pagamento (crédito × débito × Pix…), maiores gastos, parcelas (quanto falta e até quando), gastos fixos, comprometimento
   dos próximos 12 meses e insights.
 - **Metas**: economia mensal (com “vale a partir de”), limites por categoria e objetivos com prazo.
 - **Investimentos**: carteira e rendimento, e meta de longo prazo (ex.: R$ 100 mil) com o prazo para alcançá-la em

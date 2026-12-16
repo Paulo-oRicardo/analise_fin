@@ -1,5 +1,7 @@
 # Registrar gastos da Apple Wallet automaticamente
 
+*English version: [HOW_TO_SET_UP_WALLET.md](HOW_TO_SET_UP_WALLET.md)*
+
 Cada pagamento por aproximação feito na Apple Wallet dispara uma automação do app **Atalhos** que grava uma linha
 num arquivo do iCloud Drive. No app **Finanças**, o botão **Ajustes → Sincronizar Wallet** lê esse arquivo e registra
 os gastos novos, já categorizados. Gastos repetidos não duplicam, e quando a fatura chega o app junta o gasto da

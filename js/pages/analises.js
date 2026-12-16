@@ -1,10 +1,10 @@
 import { brl, brl0, esc, pct, ymLabel, ymLabelLong } from '../format.js';
 import { top, options, chip, iniciais, lerNumero } from '../ui.js';
-import { barras, hbarras, barraProgresso } from '../charts.js';
-import { despesasPorCategoria, maioresGastos, fontesReceita, receitasPorDia, entreContas, resumoMes } from '../analytics.js';
+import { barras, hbarras, barraProgresso, pilha } from '../charts.js';
+import { despesasPorCategoria, maioresGastos, fontesReceita, receitasPorDia, entreContas, resumoMes, porFormaPagamento, formasPorMes } from '../analytics.js';
 import { fmtDM } from '../format.js';
 
-const ABAS = [['mensal', 'Mensal'], ['receitas', 'Receitas'], ['categorias', 'Gastos'], ['parcelas', 'Parcelas'], ['fixos', 'Fixos'], ['futuro', 'Futuro'], ['insights', 'Insights']];
+const ABAS = [['mensal', 'Mensal'], ['receitas', 'Receitas'], ['categorias', 'Gastos'], ['pagamento', 'Pagamento'], ['parcelas', 'Parcelas'], ['fixos', 'Fixos'], ['futuro', 'Futuro'], ['insights', 'Insights']];
 
 function mensal(S) {
   const p = S.d.persp.meses;
@@ -43,6 +43,31 @@ function receitas(S) {
 
     ${mov.length ? `<h2>Entre suas contas</h2><div class="card tight">${mov.map((x) => `<div class="item dim" style="cursor:default;opacity:.8"><div class="dot">⇄</div><div class="main"><div class="t">${esc(x.rota)}</div><div class="s">${fmtDM(x.date)} · registrado no extrato ${esc(x.conta)}</div></div><div class="v">${brl(Math.abs(x.valor))}</div></div>`).join('')}</div>
       <div class="note">Dinheiro que só mudou de uma conta sua para outra. Não entra como receita nem como gasto. A mesma transferência pode aparecer duas vezes: na saída de uma conta e na entrada da outra.</div>` : ''}`;
+}
+
+function pagamento(S) {
+  const [mes, meses] = mesAnalise(S);
+  const { total, formas } = porFormaPagamento(S.trans, mes);
+  const cred = formas.find((f) => f.forma === 'Crédito'), deb = formas.find((f) => f.forma === 'Débito');
+  const evo = formasPorMes(S.trans);
+  const destaque = cred || deb
+    ? `<div class="grid2" style="margin-top:10px">
+        <div class="kpi"><div class="l"><span class="sw" style="background:var(--s1)"></span>Crédito</div><div class="v">${brl0(cred?.total || 0)}</div><div class="sub">${cred ? `${cred.n} compras · ${pct(cred.pct)}` : 'sem compras'}</div></div>
+        <div class="kpi"><div class="l"><span class="sw" style="background:var(--s2)"></span>Débito</div><div class="v">${brl0(deb?.total || 0)}</div><div class="sub">${deb ? `${deb.n} compras · ${pct(deb.pct)}` : 'sem compras'}</div></div></div>`
+    : '';
+  const cartao = (f) => `<div class="card"><div class="row"><div style="font-weight:700"><span class="sw" style="background:var(--${f.cor})"></span>${esc(f.forma)}</div><b class="num">${brl(f.total)}</b></div>
+      <div class="sub">${pct(f.pct)} dos gastos · ${f.n} ${f.n === 1 ? 'lançamento' : 'lançamentos'} · média de ${brl(f.ticket)}</div>
+      ${f.meios.length > 1 || f.forma === 'Crédito' ? `<div class="note" style="margin:6px 0 0">${f.meios.map((m) => `${esc(m.nome)}: <b>${brl0(m.valor)}</b>`).join(' · ')}</div>` : ''}
+      <div class="hr" style="margin:8px 0"></div><div class="sub">Onde foi usado</div>
+      ${hbarras(f.cats.map((c) => ({ rotulo: c.nome, valor: c.valor })), { total: f.total, corVar: f.cor })}
+      <div class="note">Mais usado em: ${f.lojas.map((l) => `${esc(l.nome)} (${brl0(l.valor)})`).join(', ')}</div></div>`;
+  return `<select id="anaMes">${options(meses.map((m) => [m, ymLabelLong(m)]), mes)}</select>
+    <div class="card"><div class="row"><h3 style="margin:0">Como você pagou em ${ymLabelLong(mes)}</h3><b class="num">${brl(total)}</b></div>
+      ${formas.length ? pilha(formas.map((f) => ({ rotulo: f.forma, valor: f.total, cor: f.cor }))) : '<div class="empty">Nenhum gasto neste mês.</div>'}
+      ${destaque}</div>
+    ${formas.map(cartao).join('')}
+    ${evo.meses.length > 1 ? `<div class="card"><h3>Mês a mês</h3>${barras({ labels: evo.meses.map(ymLabel), empilhado: true, series: evo.series.map((s) => ({ nome: s.forma, cls: s.cor, valores: s.valores })) })}
+      <div class="note">Crédito conta no mês de cada parcela. Pagamento de fatura e transferências entre suas contas não entram aqui, para não contar a mesma compra duas vezes.</div></div>` : ''}`;
 }
 
 function categorias(S) {
@@ -94,7 +119,7 @@ function insights(S) {
 export function render(S) {
   if (S.d.vazio) return top('Análises', '') + '<div class="card empty">Importe seus extratos em Ajustes para ver as análises.</div>';
   const aba = (S.ui.anaAba ||= 'mensal');
-  const corpo = ({ mensal, receitas, categorias, parcelas, fixos, futuro, insights }[aba] || mensal)(S);
+  const corpo = ({ mensal, receitas, categorias, pagamento, parcelas, fixos, futuro, insights }[aba] || mensal)(S);
   return top('Análises', '') + `<div class="seg" id="abas">${ABAS.map(([k, l]) => `<button data-aba="${k}" class="${aba === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="corpo">${corpo}</div>`;
 }
 

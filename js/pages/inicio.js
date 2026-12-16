@@ -1,8 +1,8 @@
 import { brl, brl0, esc, pct, ymLabel, ymLabelLong, fmtDM, fmtDMY } from '../format.js';
 import { top, chip, ICON, valorHtml, iniciais } from '../ui.js';
-import { anel, barraProgresso } from '../charts.js';
+import { anel, barraProgresso, pilha } from '../charts.js';
 import { statusLimite, metaFor } from '../goals.js';
-import { resumoMes, fontesReceita, despesasPorCategoria } from '../analytics.js';
+import { resumoMes, fontesReceita, despesasPorCategoria, porFormaPagamento } from '../analytics.js';
 
 // meses disponíveis no seletor: os que têm dados + o mês atual
 const mesesSeletor = (d) => [...new Set([...d.meses, d.mesCorrente])].sort().reverse();
@@ -41,6 +41,17 @@ function resumoHtml(S, mes) {
       <div class="card" data-ana="receitas" style="cursor:pointer;margin:0"><div class="sub">De onde veio</div>${fontes.slice(0, 3).map((f) => `<div class="row" style="font-size:13px;padding-top:4px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.nome)}</span><b class="num">${brl0(f.total)}</b></div>`).join('') || '<div class="note">Nenhuma receita</div>'}</div>
       <div class="card" data-ana="categorias" style="cursor:pointer;margin:0"><div class="sub">Para onde foi</div>${cats.slice(0, 3).map((c) => `<div class="row" style="font-size:13px;padding-top:4px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.cat)}</span><b class="num">${brl0(c.valor)}</b></div>`).join('') || '<div class="note">Nenhum gasto</div>'}</div>
     </div>` : ''}`;
+}
+
+// Crédito x débito x Pix… do mês, num relance
+function pagamentoHtml(S, mes) {
+  const { total, formas } = porFormaPagamento(S.trans, mes);
+  if (!formas.length) return '';
+  const top = formas[0];
+  return `<div class="card" data-ana="pagamento" style="cursor:pointer"><div class="row"><div class="sub">Como você pagou</div><span class="sub">detalhes ›</span></div>
+    <div style="font-weight:700;margin-top:2px">${esc(top.forma)} foi o mais usado: ${pct(top.pct)} dos gastos</div>
+    ${pilha(formas.slice(0, 4).map((f) => ({ rotulo: f.forma, valor: f.total, cor: f.cor }))
+      .concat(formas.length > 4 ? [{ rotulo: 'Outras formas', valor: formas.slice(4).reduce((s, f) => s + f.total, 0), cor: 's0' }] : []))}</div>`;
 }
 
 // Mês já encerrado: bateu a meta?
@@ -111,6 +122,7 @@ export function render(S) {
   return top('Início', '') +
     `<div class="chips" id="meses">${meses.map((m) => `<button data-mes="${m}" class="${m === mes ? 'on' : ''}">${ymLabel(m)}</button>`).join('')}</div>
     ${resumoHtml(S, mes)}
+    ${pagamentoHtml(S, mes)}
     ${atual ? andamentoHtml(S) : metaFechadaHtml(S, mes)}
     ${alertasHtml(S, mes)}
     ${atual && prox ? `<div class="card" data-ana="futuro" style="cursor:pointer"><div class="row"><div><div class="sub">Já comprometido em ${ymLabelLong(prox.mes)}</div><div class="big">${d.renda > 0 ? pct(prox.pct) : brl0(prox.total)}</div></div>

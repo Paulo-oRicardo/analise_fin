@@ -2,7 +2,7 @@
   color-scheme: light dark;
   --bg: #f4f5f7; --surface: #ffffff; --line: #e6e8ec; --soft: #f0f2f5;
   --text: #191919; --text2: #666666;
-  --s1: #257de0; --s2: #f47230; --good: #008a17; --bad: #d6292a; --warn: #b87500;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s0: #9a9a9a; --good: #008a17; --bad: #d6292a; --warn: #b87500;
   --good-bg: #e3f4e6; --bad-bg: #fbe6e6; --warn-bg: #fff1d6; --accent: #257de0;
   --shadow: 0 1px 2px rgba(0,0,0,.06);
 }
@@ -10,7 +10,7 @@
   :root {
     --bg: #0e0e0f; --surface: #191919; --line: #2a2a2c; --soft: #232325;
     --text: #efefef; --text2: #9c9c9c;
-    --s1: #338ced; --s2: #e76624; --good: #0aac23; --bad: #eb6263; --warn: #e0a020;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s0: #707070; --good: #0aac23; --bad: #eb6263; --warn: #e0a020;
     --good-bg: #12301a; --bad-bg: #3a1a1b; --warn-bg: #36290e; --accent: #338ced;
     --shadow: none;
   }
@@ -75,7 +75,8 @@ label.f > input, label.f > select { margin-top: 4px; text-transform: none; font-
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 svg text { fill: var(--text2); font: 10px -apple-system, Arial, sans-serif; }
 svg .grid { stroke: var(--line); stroke-width: 1; }
-svg .s1 { fill: var(--s1); } svg .s2 { fill: var(--s2); }
+svg .s1 { fill: var(--s1); } svg .s2 { fill: var(--s2); } svg .s3 { fill: var(--s3); } svg .s4 { fill: var(--s4); }
+svg .s5 { fill: var(--s5); } svg .s6 { fill: var(--s6); } svg .s7 { fill: var(--s7); } svg .s0 { fill: var(--s0); }
 svg .ln { stroke: var(--s1); fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 svg .tg { stroke: var(--s2); stroke-dasharray: 4 3; stroke-width: 1.5; }
 svg [data-tip] { cursor: pointer; }
@@ -101,3 +102,8 @@ nav#tabs a.plus span { display: grid; place-items: center; width: 52px; height: 
 .note { font-size: 12px; color: var(--text2); margin: 6px 2px; }
 .tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--soft); color: var(--text2); text-transform: uppercase; margin-left: 4px; vertical-align: 1px; }
 .hr { height: 1px; background: var(--line); margin: 12px 0; }
+
+/* barra 100% empilhada (formas de pagamento) */
+.stack { display: flex; height: 22px; border-radius: 8px; overflow: hidden; gap: 2px; background: var(--surface); margin: 8px 0 4px; }
+.stack > i { display: block; height: 100%; min-width: 3px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; flex: 0 0 auto; }

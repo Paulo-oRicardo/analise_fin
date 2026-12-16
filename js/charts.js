@@ -83,13 +83,27 @@ export function anel(pct, centro, sub, estado = 'ok') {
 }
 
 // Ranking horizontal (HTML). itens: [{rotulo, valor, extra?}]
-export function hbarras(itens, { fmt = brl, total = null, cor = '' } = {}) {
+export function hbarras(itens, { fmt = brl, total = null, cor = '', corVar = '' } = {}) {
   const max = Math.max(...itens.map((i) => i.valor), 1);
   return itens
     .map((i) => `<div class="hb"><span>${esc(i.rotulo)}</span><span class="num">${fmt(i.valor)}${total ? ` <span class="muted">· ${Math.round((100 * i.valor) / total)}%</span>` : ''}</span>
-      <div class="b bar ${cor}"><i style="width:${Math.max((i.valor / max) * 100, 1.5)}%"></i></div></div>`)
+      <div class="b bar ${cor}"><i style="${corVar ? `background:var(--${corVar});` : ''}width:${Math.max((i.valor / max) * 100, 1.5)}%"></i></div></div>`)
     .join('');
 }
 
 export const barraProgresso = (pct, classe = '') => `<div class="bar ${classe}"><i style="width:${Math.max(0, Math.min(pct, 1)) * 100}%"></i></div>`;
 export { brl0 };
+
+// Barra 100% empilhada + legenda com valor e %: para "bater o olho" na divisão de um total.
+// itens: [{rotulo, valor, cor:'s1'…, pct}]
+export function pilha(itens, { maxLegenda = 8 } = {}) {
+  const tot = itens.reduce((s, i) => s + i.valor, 0) || 1;
+  const barra = `<div class="stack" role="img" aria-label="${esc(itens.map((i) => `${i.rotulo} ${Math.round((100 * i.valor) / tot)}%`).join(', '))}">${itens
+    .map((i) => `<i style="width:${(100 * i.valor) / tot}%;background:var(--${i.cor})" data-tip="${esc(`${i.rotulo}: ${brl(i.valor)} (${Math.round((100 * i.valor) / tot)}%)`)}"></i>`)
+    .join('')}</div>`;
+  const leg = itens.slice(0, maxLegenda)
+    .map((i) => `<div class="row" style="padding:4px 0;font-size:14px"><span><span class="sw" style="background:var(--${i.cor})"></span>${esc(i.rotulo)}</span>
+      <span class="num"><b>${brl(i.valor)}</b> <span class="muted">· ${Math.round((100 * i.valor) / tot)}%</span></span></div>`)
+    .join('');
+  return barra + leg;
+}
