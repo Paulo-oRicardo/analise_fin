@@ -16,8 +16,11 @@ no aparelho** (IndexedDB). Este repositório contém apenas o código, sem nenhu
 - **Rotina**: revisão mensal guiada de ~10 minutos, calendário de contas fixas com o dia de vencimento e assinaturas com
   custo anual (“ainda uso?”). Guia “Como usar para poupar” dentro do app.
 - **Metas**: economia mensal (com “vale a partir de”), limites por categoria e objetivos com prazo.
-- **Investimentos**: carteira e rendimento, e meta de longo prazo (ex.: R$ 100 mil) com o prazo para alcançá-la em
-  vários cenários de aporte, ou quanto guardar por mês para chegar numa data.
+- **Investimentos** (proativo): quanto você pode investir por mês (renda − fixos − parcelas − dia a dia), como dividir entre
+  reserva de emergência, objetivos e longo prazo (com perfil conservador, moderado ou arrojado), “pague-se primeiro” no dia
+  do salário, acompanhamento da reserva (6× gastos essenciais), pontos de atenção na carteira (rende menos que o CDI,
+  poupança, limite do FGC, saldo desatualizado), rendimento acima da inflação e meta de longo prazo (ex.: R$ 100 mil) com o
+  prazo em vários cenários. Sugestões educativas e genéricas por tipo de produto, sem indicar ativos específicos.
 - **Backup** em JSON e exportação dos lançamentos em CSV.
 
 ## Publicar no GitHub Pages e instalar no iPhone

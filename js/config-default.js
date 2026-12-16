@@ -36,4 +36,7 @@ export const CONFIG = {
   // Tipos que entram nas somas de receita/despesa
   cdiPadrao: 14.0, // % a.a. — valor inicial de exemplo; edite na aba Investimentos
   irPadrao: 15, // % de IR sobre o rendimento (CDB/RDB acima de 2 anos)
+  ipcaPadrao: 4.5, // % a.a. — valor inicial de exemplo; edite na aba Investir
+  perfilPadrao: 'moderado', // conservador | moderado | arrojado
+  pctReservaPadrao: 70, // % do aporte para a reserva enquanto ela não estiver completa
 };
