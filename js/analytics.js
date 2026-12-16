@@ -1,0 +1,278 @@
+// Análises financeiras: portes de financas.py (parcelas, recorrentes, comprometimento, insights)
+// e a nova perspectiva mensal com meta de economia. Funções puras: recebem dados, devolvem números.
+import { norm, round2, brl, ym, ymAdd, ymIndex, daysInMonth, pad } from './format.js';
+import { metaFor } from './goals.js';
+
+export const isManual = (t) => t.origem === 'Manual' || t.origem === 'Wallet';
+const sum = (a) => a.reduce((s, x) => s + x, 0);
+const uniq = (a) => [...new Set(a)];
+
+export function addDays(iso, n) {
+  const d = new Date(iso + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export const listaMeses = (trans) => uniq(trans.map((t) => t.mesRef)).sort();
+
+// período coberto por cada fonte de CSV (contas e cartões)
+export function cobertura(trans) {
+  const cob = {};
+  for (const t of trans) {
+    if (isManual(t)) continue;
+    const c = (cob[t.origem] ||= { ini: t.date, fim: t.date, n: 0 });
+    if (t.date < c.ini) c.ini = t.date;
+    if (t.date > c.fim) c.fim = t.date;
+    c.n++;
+  }
+  return cob;
+}
+
+// Meses em que TODAS as fontes cobrem o mês inteiro
+export function mesesCompletos(trans, cob = cobertura(trans)) {
+  const v = Object.values(cob);
+  if (!v.length) return new Set();
+  const ini = v.map((c) => c.ini).sort().pop();
+  const fim = v.map((c) => c.fim).sort()[0];
+  const out = new Set();
+  for (const m of listaMeses(trans)) {
+    const a = m + '-01', b = `${m}-${pad(daysInMonth(m))}`;
+    if (a >= ini.slice(0, 7) + '-01' && b <= addDays(fim, 3)) out.add(m);
+  }
+  return out;
+}
+
+// último mês completo nas CONTAS (mesma regra do financas.py)
+export function mesBasePadrao(trans, cob = cobertura(trans)) {
+  const meses = listaMeses(trans);
+  const contas = Object.entries(cob).filter(([o]) => o.includes('Conta')).map(([, c]) => c);
+  if (!contas.length) return meses[meses.length - 1];
+  const fim = contas.map((c) => c.fim).sort()[0];
+  const ini = contas.map((c) => c.ini).sort().pop();
+  const ok = meses.filter((m) => m + '-01' >= ini.slice(0, 7) + '-01' && `${m}-${pad(daysInMonth(m))}` <= addDays(fim, 3));
+  return ok[ok.length - 1] || meses[meses.length - 1];
+}
+
+// ---------- resumo mensal
+export function resumoMensal(trans) {
+  const out = {};
+  for (const m of listaMeses(trans)) out[m] = { mes: m, rec: 0, desp: 0, invest: 0, salario: 0, nDesp: 0 };
+  for (const t of trans) {
+    const r = out[t.mesRef];
+    if (t.tipo === 'Receita') r.rec += t.valor;
+    else if (t.tipo === 'Despesa') { r.desp -= t.valor; r.nDesp++; }
+    else if (t.tipo === 'Investimento') r.invest -= t.valor;
+    if (t.cat === 'Salário') r.salario += t.valor;
+  }
+  for (const r of Object.values(out)) {
+    r.rec = round2(r.rec); r.desp = round2(r.desp); r.invest = round2(r.invest); r.salario = round2(r.salario);
+    r.saldo = round2(r.rec - r.desp);
+    r.taxa = r.rec > 0 ? r.saldo / r.rec : 0;
+  }
+  return out;
+}
+
+export function despesasPorCategoria(trans, mes = null) {
+  const m = {};
+  for (const t of trans) {
+    if (t.tipo !== 'Despesa' || (mes && t.mesRef !== mes)) continue;
+    m[t.cat] = (m[t.cat] || 0) - t.valor;
+  }
+  return Object.entries(m).map(([cat, v]) => ({ cat, valor: round2(v) })).sort((a, b) => b.valor - a.valor);
+}
+
+export function maioresGastos(trans, mes, n = 10) {
+  return trans.filter((t) => t.tipo === 'Despesa' && t.mesRef === mes).sort((a, b) => a.valor - b.valor).slice(0, n);
+}
+
+// ---------- parcelas
+export function extrairParcelas(trans) {
+  const grupos = new Map();
+  for (const t of trans) {
+    if (!t.parcela || t.tipo !== 'Despesa') continue;
+    const [k, n] = t.parcela.split('/').map(Number);
+    const base = t.descricao.replace(/\s*-\s*Parcela.*$/i, '');
+    const chave = [t.origem, norm(base), t.valor, n, t.origem === 'C6 Cartão' ? t.date : ''].join('|');
+    const g = grupos.get(chave);
+    if (!g || k > g.k) grupos.set(chave, { desc: base, origem: t.origem, cat: t.cat, date: t.date, valor: -t.valor, k, n, mesFatura: t.mesFatura || ym(t.date) });
+  }
+  const lst = [...grupos.values()].map((p) => ({
+    ...p,
+    restantes: p.n - p.k,
+    valorRestante: round2((p.n - p.k) * p.valor),
+    total: round2(p.n * p.valor),
+    ultima: ymAdd(p.mesFatura, p.n - p.k),
+    ativa: p.k < p.n,
+  }));
+  lst.sort((a, b) => (a.ativa === b.ativa ? 0 : a.ativa ? -1 : 1) || (a.ultima < b.ultima ? -1 : a.ultima > b.ultima ? 1 : 0) || b.valor - a.valor);
+  return lst;
+}
+
+// ---------- recorrentes / fixos
+export function detectarRecorrentes(trans, cfg, aj = {}) {
+  const fixas = new Set(cfg.categoriasFixas), variaveis = new Set(cfg.categoriasVariaveis);
+  const g = new Map();
+  for (const t of trans) {
+    if (t.tipo !== 'Despesa' || t.parcela) continue;
+    if (!g.has(t.nome)) g.set(t.nome, []);
+    g.get(t.nome).push(t);
+  }
+  const out = [];
+  for (const [nome, lst] of g) {
+    const meses = uniq(lst.map((t) => t.mesRef)).sort();
+    const cats = new Map();
+    for (const t of lst) cats.set(t.cat, (cats.get(t.cat) || 0) - t.valor);
+    let cat = null, best = -Infinity;
+    for (const [c, v] of cats) if (v > best) { best = v; cat = c; }
+    const vals = lst.map((t) => -t.valor);
+    const media = sum(vals) / vals.length;
+    const sd = vals.length > 1 ? Math.sqrt(sum(vals.map((v) => (v - media) ** 2)) / vals.length) : 0;
+    const cv = media > 0 && vals.length > 1 ? sd / media : 0;
+    if (!(meses.length >= 2 || fixas.has(cat))) continue;
+    const auto = fixas.has(cat) || (meses.length >= 2 && cv < 0.2 && !variaveis.has(cat)) ? 'S' : 'N';
+    const a = aj[nome] || {};
+    const fixo = a.fixo || auto;
+    const mensal = sum(vals) / meses.length;
+    const contagem = Math.max(...meses.map((m) => lst.filter((t) => t.mesRef === m).length));
+    out.push({
+      nome, cat, meses: meses.length, ocorr: lst.length, mensal: round2(mensal), fixo, autoFixo: auto,
+      ajuste: a.valor ?? null, considerado: fixo === 'S' ? round2(a.valor ?? mensal) : 0, multi: contagem,
+      parecidos: Math.max(...vals) > 0 ? Math.min(...vals) / Math.max(...vals) > 0.8 : false,
+    });
+  }
+  out.sort((a, b) => (a.fixo !== 'S') - (b.fixo !== 'S') || b.mensal - a.mensal);
+  return out;
+}
+
+export const totalFixos = (recorr) => round2(sum(recorr.filter((r) => r.fixo === 'S').map((r) => r.considerado)));
+
+// ---------- renda e comprometimento
+export function rendaReferencia(trans, settings, mesBase) {
+  if (typeof settings?.rendaRef === 'number' && settings.rendaRef > 0) return settings.rendaRef;
+  const sal = round2(sum(trans.filter((t) => t.cat === 'Salário' && t.mesRef === mesBase).map((t) => t.valor)));
+  if (sal > 0) return sal;
+  const rec = round2(sum(trans.filter((t) => t.tipo === 'Receita' && t.mesRef === mesBase).map((t) => t.valor)));
+  return rec;
+}
+
+export function comprometimento(parcelas, fixos, renda, hoje, n = 12) {
+  const mx = [ym(hoje), ...parcelas.map((p) => p.mesFatura)].sort().pop();
+  const inicio = ymAdd(mx, 1);
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const mes = ymAdd(inicio, i);
+    const mi = ymIndex(mes);
+    const par = sum(parcelas.filter((p) => mi > ymIndex(p.mesFatura) && mi <= ymIndex(p.mesFatura) + p.restantes).map((p) => p.valor));
+    const total = par + fixos;
+    rows.push({ mes, parcelas: round2(par), fixos, total: round2(total), renda, livre: round2(renda - total), pct: renda > 0 ? total / renda : 0 });
+  }
+  return rows;
+}
+
+// ---------- perspectiva mensal e meta de economia
+export function perspectiva(trans, ctx) {
+  const { metaHist, hoje, cfg, recorr, parcelas, renda, mesBase, cob = cobertura(trans) } = ctx;
+  const fixas = new Set(cfg.categoriasFixas);
+  const resumo = resumoMensal(trans);
+  const completos = mesesCompletos(trans, cob);
+  let aE = 0, aM = 0;
+  const meses = Object.values(resumo).map((r) => {
+    const meta = metaFor(metaHist, r.mes);
+    const completo = completos.has(r.mes);
+    if (completo) { aE += r.saldo; aM += meta; }
+    return {
+      mes: r.mes, rec: r.rec, desp: r.desp, eco: r.saldo, meta, dif: round2(r.saldo - meta), pct: meta > 0 ? r.saldo / meta : 0,
+      completo, bateu: completo ? r.saldo >= meta : null, acumEco: round2(aE), acumMeta: round2(aM),
+    };
+  });
+
+  const mesAnd = ym(hoje);
+  const meta = metaFor(metaHist, mesAnd);
+  const doMes = trans.filter((t) => t.mesRef === mesAnd);
+  const catsVar = uniq(trans.filter((t) => t.tipo === 'Despesa' && !t.parcela && !fixas.has(t.cat)).map((t) => t.cat));
+  const recAgora = sum(doMes.filter((t) => t.tipo === 'Receita').map((t) => t.valor));
+  const despAgora = -sum(doMes.filter((t) => t.tipo === 'Despesa').map((t) => t.valor));
+  const nomesLanc = new Set(doMes.filter((t) => t.tipo === 'Despesa').map((t) => t.nome));
+  const fixosPend = sum(recorr.filter((r) => r.fixo === 'S' && !nomesLanc.has(r.nome)).map((r) => r.considerado));
+  const varAgora = -sum(doMes.filter((t) => t.tipo === 'Despesa' && !t.parcela && catsVar.includes(t.cat)).map((t) => t.valor));
+  const dp = +hoje.slice(8, 10), dm = daysInMonth(mesAnd);
+  const rit = dp > 0 ? varAgora / dp : 0;
+  const recPrev = Math.max(recAgora, renda);
+  const despPrev = despAgora + fixosPend + rit * (dm - dp);
+  const ecoPrev = recPrev - despPrev;
+  const pode = Math.max(recPrev - despAgora - fixosPend - meta, 0);
+  const andamento = {
+    mes: mesAnd, meta, temDados: doMes.length > 0, recAgora: round2(recAgora), renda, recPrev: round2(recPrev), despAgora: round2(despAgora),
+    fixosPend: round2(fixosPend), varAgora: round2(varAgora), diasPassados: dp, diasMes: dm, ritmo: round2(rit),
+    despPrev: round2(despPrev), ecoPrev: round2(ecoPrev), gap: round2(ecoPrev - meta), pode: round2(pode),
+    porDia: dm > dp ? round2(pode / (dm - dp)) : 0, diasRestantes: dm - dp,
+  };
+
+  // orçamento sugerido por categoria variável
+  const fixosTot = totalFixos(recorr);
+  const parcProx = comprometimento(parcelas, fixosTot, renda, hoje, 1)[0]?.parcelas || 0;
+  const disponivel = Math.max(renda - fixosTot - parcProx - meta, 0);
+  const gastoCat = (cat, mes) => -sum(trans.filter((t) => t.tipo === 'Despesa' && !t.parcela && t.cat === cat && t.mesRef === mes).map((t) => t.valor));
+  const hist = catsVar.map((cat) => ({ cat, hist: gastoCat(cat, mesBase), agora: gastoCat(cat, mesAnd) }));
+  const histTot = sum(hist.map((h) => h.hist));
+  const orcamento = hist
+    .map((h) => ({ ...h, pct: histTot > 0 ? h.hist / histTot : 0, orc: histTot > 0 ? (h.hist / histTot) * disponivel : 0 }))
+    .map((h) => ({ ...h, situacao: h.orc <= 0 ? '-' : h.agora > h.orc ? 'Acima' : 'Dentro' }))
+    .sort((a, b) => b.hist - a.hist);
+  return { meses, andamento, orcamento, disponivel: round2(disponivel), fixosTot, parcProx };
+}
+
+// média realmente guardada nos últimos N meses completos (receitas - despesas)
+export function mediaGuardada(trans, n = 3) {
+  const comp = [...mesesCompletos(trans)].sort().slice(-n);
+  if (!comp.length) return { media: 0, meses: [] };
+  const r = resumoMensal(trans);
+  return { media: round2(sum(comp.map((m) => r[m].saldo)) / comp.length), meses: comp };
+}
+
+// ---------- insights em texto
+export function gerarInsights(trans, ctx) {
+  const { parcelas, recorr, mesBase, renda, meta, cfg, cob = cobertura(trans) } = ctx;
+  const fixas = new Set(cfg.categoriasFixas);
+  const ins = [];
+  const resumo = resumoMensal(trans);
+  const base = resumo[mesBase];
+  if (!base) return ins;
+  const { rec, desp } = base;
+  ins.push(['Resumo de ' + mesBase, `Entraram ${brl(rec)} e saíram ${brl(desp)} em despesas: sobra de ${brl(rec - desp)} (${rec ? Math.round((100 * (rec - desp)) / rec) : 0}% da receita).`]);
+  if (meta) {
+    const eco = rec - desp;
+    if (eco >= meta) ins.push(['Meta de economia', `Meta de ${brl(meta)}/mês: em ${mesBase} você guardou ${brl(eco)}, ou seja, ${brl(eco - meta)} acima da meta.`]);
+    else {
+      const v = {};
+      for (const t of trans) if (t.mesRef === mesBase && t.tipo === 'Despesa' && !t.parcela && !fixas.has(t.cat)) v[t.cat] = (v[t.cat] || 0) - t.valor;
+      const vt = sum(Object.values(v));
+      const cortes = Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      ins.push(['Meta de economia', `Meta de ${brl(meta)}/mês: em ${mesBase} faltaram ${brl(meta - eco)}. Para chegar lá, corte cerca de ${vt ? Math.round((100 * (meta - eco)) / vt) : 0}% dos gastos variáveis, por exemplo em ${cortes.map(([c, x]) => `${c} (${brl(x)})`).join(', ')}.`]);
+    }
+  }
+  const cats = despesasPorCategoria(trans, mesBase);
+  if (cats.length && desp) ins.push(['Onde mais se gasta', cats.slice(0, 3).map((c) => `${c.cat}: ${brl(c.valor)} (${Math.round((100 * c.valor) / desp)}%)`).join('; ') + '.']);
+  const mg = maioresGastos(trans, mesBase, 3);
+  if (mg.length) ins.push(['Maiores gastos do mês', mg.map((t) => `${t.nome} (${brl(-t.valor)}) em ${t.date.slice(8)}/${t.date.slice(5, 7)}`).join('; ') + '.']);
+  const comida = sum(cats.filter((c) => c.cat === 'Alimentação - Delivery' || c.cat === 'Alimentação - Restaurantes').map((c) => c.valor));
+  if (comida) ins.push(['Comer fora + delivery', `${brl(comida)} no mês (≈ ${brl(comida / 4.3)} por semana), ${desp ? Math.round((100 * comida) / desp) : 0}% do total de despesas.`]);
+  const apps = trans.filter((t) => t.mesRef === mesBase && t.tipo === 'Despesa' && ['Uber', '99 (corrida)'].includes(t.nome));
+  if (apps.length) ins.push(['Corridas por app', `${apps.length} corridas de Uber/99 somando ${brl(-sum(apps.map((t) => t.valor)))} (média de ${brl(-sum(apps.map((t) => t.valor)) / apps.length)} por corrida).`]);
+  const ass = recorr.filter((x) => x.cat === 'Assinaturas & Digitais' && x.fixo === 'S');
+  if (ass.length) ins.push(['Assinaturas', `${brl(sum(ass.map((x) => x.mensal)))} por mês em ${ass.length} serviços: ${ass.map((x) => x.nome).join(', ')}.`]);
+  const ativas = parcelas.filter((p) => p.ativa);
+  if (ativas.length) {
+    const ult = ativas.map((p) => p.ultima).sort().pop();
+    ins.push(['Parcelas em aberto', `${ativas.length} compras parceladas ainda somam ${brl(sum(ativas.map((p) => p.valorRestante)))} a pagar; a última parcela vence em ${ult.slice(5)}/${ult.slice(0, 4)}. Mensalidade atual de parcelas: ${brl(sum(ativas.map((p) => p.valor)))}.`]);
+  }
+  for (const p of parcelas.filter((x) => !x.ativa))
+    ins.push(['Parcela encerrada', `${p.desc} (${p.n}× de ${brl(p.valor)}) terminou na fatura de ${p.mesFatura.slice(5)}/${p.mesFatura.slice(0, 4)}: libera esse valor nos próximos meses.`]);
+  const fixos = totalFixos(recorr), parcMes = sum(ativas.map((p) => p.valor));
+  if (renda) ins.push(['Dinheiro comprometido', `Fixos (${brl(fixos)}) + parcelas (${brl(parcMes)}) = ${brl(fixos + parcMes)} por mês, ${Math.round((100 * (fixos + parcMes)) / renda)}% da renda de referência (${brl(renda)}).`]);
+  for (const x of recorr) if (x.fixo === 'S' && x.multi > 1 && x.parecidos)
+    ins.push(['Verificar', `${x.nome} teve ${x.multi} pagamentos no mesmo mês: confira se é parcela atrasada/adiantada; a média mensal pode estar inflada (ajuste em Fixos).`]);
+  const rev = trans.filter((t) => t.cat.includes('(revisar)'));
+  if (rev.length) ins.push(['Para revisar', `${rev.length} lançamentos sem categoria clara (${brl(-sum(rev.map((t) => t.valor)))}). Toque no lançamento para categorizar; o app aprende a regra.`]);
+  return ins;
+}

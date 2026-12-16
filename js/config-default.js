@@ -1,0 +1,32 @@
+// Padrões do app (podem ser sobrescritos em Ajustes).
+export const CONFIG = {
+  metaMensal: 1800,
+  mesesProjecao: 12,
+  categoriasFixas: [
+    'Moradia', 'Contas da casa', 'Educação', 'Assinaturas & Digitais',
+    'Saúde & Bem-estar', 'Tarifas & Serviços financeiros', 'Débito automático (revisar)',
+  ],
+  categoriasVariaveis: [
+    'Alimentação - Delivery', 'Alimentação - Restaurantes', 'Alimentação - Mercado',
+    'Transporte', 'Transferências p/ pessoas', 'Compras', 'Lazer', 'Viagem', 'Outros (revisar)',
+  ],
+  mapaBanco: {
+    'Restaurante / Lanchonete / Bar': 'Alimentação - Restaurantes',
+    'Supermercados / Mercearia / Padarias / Lojas de Conveniência': 'Alimentação - Mercado',
+    'Transporte': 'Transporte',
+    'Departamento / Desconto': 'Compras',
+    'Especialidade varejo': 'Compras',
+    'Empresa para empresa': 'Compras',
+    'Serviços Profissionais': 'Serviços',
+    'Entretenimento': 'Lazer',
+    'TV por assinatura / Serviços de rádio': 'Assinaturas & Digitais',
+    'Educacional': 'Educação',
+    'Casa / Escritório Mobiliário': 'Casa & Decoração',
+    'Assistência médica e odontológica': 'Saúde & Bem-estar',
+    'Associação': 'Saúde & Bem-estar',
+  },
+  tipos: ['Receita', 'Despesa', 'Transferência interna', 'Investimento', 'Pagamento de fatura'],
+  // Tipos que entram nas somas de receita/despesa
+  cdiPadrao: 14.0, // % a.a. — valor inicial de exemplo; edite na aba Investimentos
+  irPadrao: 15, // % de IR sobre o rendimento (CDB/RDB acima de 2 anos)
+};

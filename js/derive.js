@@ -1,0 +1,24 @@
+// Calcula tudo o que as telas mostram a partir do estado (lançamentos, metas, ajustes). Função pura.
+import { CONFIG } from './config-default.js';
+import * as A from './analytics.js';
+import { metaFor } from './goals.js';
+import { ym } from './format.js';
+
+export function derive(S, hoje) {
+  if (!S.trans.length) return { vazio: true, hoje, mesCorrente: ym(hoje) };
+  const cob = A.cobertura(S.trans);
+  const mesBase = A.mesBasePadrao(S.trans, cob);
+  const parcelas = A.extrairParcelas(S.trans);
+  const recorr = A.detectarRecorrentes(S.trans, CONFIG, S.recAj);
+  const renda = A.rendaReferencia(S.trans, S.settings, mesBase);
+  const fixos = A.totalFixos(recorr);
+  const comp = A.comprometimento(parcelas, fixos, renda, hoje, CONFIG.mesesProjecao);
+  const persp = A.perspectiva(S.trans, { metaHist: S.metaHist, hoje, cfg: CONFIG, recorr, parcelas, renda, mesBase, cob });
+  const meta = metaFor(S.metaHist, ym(hoje));
+  return {
+    vazio: false, hoje, mesCorrente: ym(hoje), cob, mesBase, meses: A.listaMeses(S.trans), completos: A.mesesCompletos(S.trans, cob),
+    resumo: A.resumoMensal(S.trans), parcelas, recorr, renda, fixos, comp, persp, meta,
+    guardada: A.mediaGuardada(S.trans, 3),
+    insights: A.gerarInsights(S.trans, { parcelas, recorr, mesBase, renda, meta, cfg: CONFIG, cob }),
+  };
+}
